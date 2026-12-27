@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SSWT Digital Certificate Verification</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #f4f7f4;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    iframe {
+      display: block;
+      width: 100%;
+      height: 100dvh;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <iframe id="certFrame" title="SSWT Digital Certificate" allowfullscreen></iframe>
+
+  <script>
+    // Paste the "Web app" URL (ending in /exec) from Apps Script -> Manage deployments
+    var APPS_SCRIPT_EXEC_URL = 'PASTE_YOUR_WEB_APP_EXEC_URL_HERE';
+
+    var params = new URLSearchParams(window.location.search);
+    var token = (params.get('token') || '').trim();
+
+    var targetUrl = APPS_SCRIPT_EXEC_URL;
+    if (token) {
+      var sep = targetUrl.indexOf('?') === -1 ? '?' : '&';
+      targetUrl += sep + 'token=' + encodeURIComponent(token);
+    }
+
+    document.getElementById('certFrame').src = targetUrl;
+  </script>
+</body>
+</html>
