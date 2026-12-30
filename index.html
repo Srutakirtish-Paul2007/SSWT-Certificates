@@ -359,8 +359,8 @@
   </main>
 
   <script>
-    // Paste your active Apps Script Web App URL (ending in /exec) from Manage deployments
-    var APPS_SCRIPT_EXEC_URL = 'https://script.google.com/macros/s/AKfycbwLFgflp0DucdwYgOCAWZVP5bhj2St3EyLGrv5hXoaah0THUl5a5btW6BvnGQ3iTRe8/exec';
+    // Paste your active Apps Script Web App URL (ending in /exec) from Deploy -> Manage deployments
+    var APPS_SCRIPT_EXEC_URL = 'PASTE_YOUR_WEB_APP_EXEC_URL_HERE';
 
     function esc(str) {
       return String(str || '')
@@ -498,3 +498,72 @@
           sigHtml +
 
           '<footer class="card-footer">' +
+            '<div>' +
+              (trust.commonFooter ? '<div class="footer-common">' + esc(trust.commonFooter) + '</div>' : '') +
+              (footerDetails.length ? '<div>' + footerDetails.join(' &bull; ') + '</div>' : '') +
+            '</div>' +
+            '<div class="footer-id">Verification ID: ' + esc(cert.token) + '</div>' +
+          '</footer>' +
+        '</div>';
+
+      document.getElementById('stateBox').style.display = 'none';
+      card.style.display = 'block';
+    }
+
+    (function init() {
+      var execUrl = String(APPS_SCRIPT_EXEC_URL || '').trim();
+      if (!/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?macros\/s\/[a-zA-Z0-9_-]+\/exec$/i.test(execUrl)) {
+        showError('Configuration Needed', 'APPS_SCRIPT_EXEC_URL must be your exact https://script.google.com/macros/s/.../exec URL.');
+        return;
+      }
+
+      var params = new URLSearchParams(window.location.search);
+      var token = (params.get('token') || '').trim();
+      if (!token) {
+        showError('Verification Token Missing', 'Please scan a valid SSWT certificate QR code to view its verified record.');
+        return;
+      }
+
+      var apiUrl = execUrl + '?format=json&token=' + encodeURIComponent(token);
+
+      var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, 15000) : null;
+
+      fetch(apiUrl, {
+        method: 'GET',
+        credentials: 'omit',
+        redirect: 'follow',
+        signal: controller ? controller.signal : undefined
+      })
+        .then(function (res) {
+          if (timer) clearTimeout(timer);
+          if (!res.ok) throw new Error('Server returned HTTP ' + res.status);
+          return res.text();
+        })
+        .then(function (text) {
+          var data;
+          try {
+            data = JSON.parse(text);
+          } catch (e) {
+            throw new Error('Apps Script returned HTML instead of JSON. Deploy a New version of Code.gs and set Who has access: Anyone.');
+          }
+          if (!data || !data.ok || !data.cert) {
+            showError(
+              (data && data.title) || 'Certificate Not Found',
+              (data && data.message) || 'No verified digital certificate was found for this QR code.'
+            );
+            return;
+          }
+          renderCertificate(data.cert);
+        })
+        .catch(function (err) {
+          if (timer) clearTimeout(timer);
+          var reason = (err && err.name === 'AbortError')
+            ? 'Request timed out (15s). Check your Apps Script deployment URL and "Who has access: Anyone".'
+            : (err && err.message ? err.message : 'Network error.');
+          showError('Unable to Verify', reason);
+        });
+    })();
+  </script>
+</body>
+</html>
